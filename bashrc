@@ -122,6 +122,7 @@ alias gcloud="podman run --rm -ti --name gcloud-cli gcr.io/google.com/cloudsdkto
 # this, if it's already enabled in /etc/bash.bashrc and /etc/profile
 # sources /etc/bash.bashrc).
 if ! shopt -oq posix; then
+  # shellcheck source=/dev/null
   if [ -f /usr/share/bash-completion/bash_completion ]; then
     source /usr/share/bash-completion/bash_completion
   elif [ -f /etc/bash_completion ]; then
