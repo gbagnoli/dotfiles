@@ -11,3 +11,12 @@ then run `./install.sh`
 ## distrobox
 
 If you want distrobox, then run `distrobox assmemble create ./distrobox.ini`
+
+## development
+
+Please install the git hooks
+
+```
+ln -s $(pwd)/hooks/pre-commit.sh .git/hooks/pre-commit
+ln -s $(pwd)/hooks/pre-push.sh .git/hooks/pre-push
+```
