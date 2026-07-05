@@ -4,7 +4,7 @@ if command -v brew >/dev/null; then
   echo >&2 "* brew update"
   brew update
   echo >&2 "* brew upgrade"
-  brew upgrade
+  brew upgrade -y
   echo >&2 "* brew cleanup"
   brew cleanup --prune=all
 
