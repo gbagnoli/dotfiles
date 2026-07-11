@@ -1,0 +1,216 @@
+#!/usr/bin/env bash
+
+# Strict error handling
+set -euo pipefail
+
+# Default state: safe and non-destructive
+DRY_RUN=true
+FORCE=false
+
+usage() {
+  echo "Usage: $0 [-f|--force] [-h|--help]"
+  echo "  -f, --force    Disable dry-run, execute the cleanup. (Requires root for system logs)"
+  echo "  -h, --help     Show this help message."
+  exit 1
+}
+
+# Handle long options manually for getopts compatibility
+for arg in "$@"; do
+  case "$arg" in
+    --force) set -- "$@" "-f" ;;
+    --help)  set -- "$@" "-h" ;;
+    *)       set -- "$@" "$arg" ;;
+  esac
+  shift
+done
+
+# Parse short options
+while getopts "fh" opt; do
+  case "$opt" in
+    f)
+      DRY_RUN=false
+      FORCE=true
+      ;;
+    h|\?)
+      usage
+      ;;
+  esac
+done
+
+# Root check is executed ONLY if executing system log tasks with --force
+if [ "$FORCE" = true ] && [ "$EUID" -ne 0 ]; then
+  echo "Error: Root privileges (sudo) are required when running with --force to clear system logs." >&2
+  exit 1
+fi
+
+# Detect actual user home directory if running under sudo
+TARGET_HOME="${HOME}"
+if [ -n "${SUDO_USER:-}" ]; then
+  TARGET_HOME=$(eval echo "~$SUDO_USER")
+fi
+
+if [ "$DRY_RUN" = true ]; then
+  echo "=== RUNNING IN DRY-RUN MODE (No changes will be made) ==="
+  echo "Targeting user home directory: $TARGET_HOME"
+  echo "Run with -f or --force to execute the cleanup."
+  echo "--------------------------------------------------------"
+fi
+
+# ==========================================
+# PART 1: SYSTEM LOGS & AUDIT (Root Space)
+# ==========================================
+echo "--- Processing System Logs ---"
+
+if [ "$DRY_RUN" = true ]; then
+  echo "[DRY RUN] Would run: logrotate -f /etc/logrotate.conf"
+else
+  echo "Triggering logrotate..."
+  TMP_STATE=$(mktemp)
+  logrotate -f -s "$TMP_STATE" /etc/logrotate.conf 2>/dev/null || true
+  rm -f "$TMP_STATE"
+fi
+
+for log in /var/log/messages /var/log/syslog /var/log/cron /var/log/maillog; do
+  if [ -f "$log" ]; then
+    if [ "$DRY_RUN" = true ]; then
+      echo "[DRY RUN] Would truncate active log: $log"
+    else
+      echo "Truncating active log: $log"
+      truncate -s 0 "$log"
+    fi
+  fi
+done
+
+if [ "$DRY_RUN" = true ]; then
+  find /var/log -maxdepth 2 -name "messages-[0-9]*" -type f | while read -r file; do
+    echo "[DRY RUN] Would delete rotated log: $file"
+  done
+else
+  find /var/log -maxdepth 2 -name "messages-[0-9]*" -type f -delete
+fi
+
+if [ -d "/var/log/audit" ]; then
+  if [ "$DRY_RUN" = true ]; then
+    echo "[DRY RUN] Would signal auditd to rotate."
+    find /var/log/audit -maxdepth 1 -name "audit.log.[0-9]*" -type f | while read -r file; do
+      echo "[DRY RUN] Would delete rotated audit log: $file"
+    done
+  else
+    if command -v service &>/dev/null && service auditd status &>/dev/null; then
+      service auditd rotate
+    else
+      kill -HUP $(pidof auditd) 2>/dev/null || true
+    fi
+    sleep 1
+    find /var/log/audit -maxdepth 1 -name "audit.log.[0-9]*" -type f -delete
+  fi
+fi
+
+# ==========================================
+# PART 2: DEV ENVIRONMENT CACHES (User Space)
+# ==========================================
+echo "--- Processing Dev Environment Caches ---"
+
+# 1. Ruby / RuboCop / Gems
+rubocop_cache="$TARGET_HOME/.cache/rubocop_cache"
+gem_cache="$TARGET_HOME/.gem"
+if [ -d "$rubocop_cache" ]; then
+  if [ "$DRY_RUN" = true ]; then echo "[DRY RUN] Would remove directory: $rubocop_cache"; else rm -rf "$rubocop_cache"; fi
+fi
+if [ -d "$gem_cache" ]; then
+  # Note: Clears downloaded .gem cache binaries, does not uninstall active gems
+  if [ "$DRY_RUN" = true ]; then echo "[DRY RUN] Would remove directory: $gem_cache/cache"; else rm -rf "$gem_cache"/cache/*; fi
+fi
+
+# 2. Python / Virtualenvs / UV
+uv_cache="$TARGET_HOME/.cache/uv"
+pip_cache="$TARGET_HOME/.cache/pip"
+if [ -d "$uv_cache" ]; then
+  if [ "$DRY_RUN" = true ]; then echo "[DRY RUN] Would remove directory: $uv_cache"; else rm -rf "$uv_cache"; fi
+fi
+if [ -d "$pip_cache" ]; then
+  if [ "$DRY_RUN" = true ]; then echo "[DRY RUN] Would remove directory: $pip_cache"; else rm -rf "$pip_cache"; fi
+fi
+# Find generic local virtualenv target files safely if present
+if [ "$DRY_RUN" = true ]; then
+  find "$TARGET_HOME" -maxdepth 4 -name ".virtualenv" -type d | while read -r dir; do echo "[DRY RUN] Found virtualenv candidate: $dir"; done
+fi
+
+# 3. Rust / Cargo
+cargo_registry="$TARGET_HOME/.cargo/registry"
+cargo_git="$TARGET_HOME/.cargo/git"
+if [ -d "$cargo_registry" ]; then
+  if [ "$DRY_RUN" = true ]; then echo "[DRY RUN] Would clear Cargo index cache: $cargo_registry/cache"; else rm -rf "$cargo_registry"/cache/*; fi
+fi
+if [ -d "$cargo_git" ]; then
+  if [ "$DRY_RUN" = true ]; then echo "[DRY RUN] Would clear Cargo git db cache: $cargo_git/db"; else rm -rf "$cargo_git"/db/*; fi
+fi
+
+# 4. Node / npm / npx
+npm_cache="$TARGET_HOME/.npm"
+if [ -d "$npm_cache" ]; then
+  # npx caches are kept inside ~/.npm/_npx, so clearing .npm cleans both completely
+  if [ "$DRY_RUN" = true ]; then echo "[DRY RUN] Would remove directory: $npm_cache"; else rm -rf "$npm_cache"; fi
+fi
+
+# 5. AI Engines / Cache Providers (Gemini / Claude / Shell Historians)
+# Most API wrappers or SDKs use the standardized XDG cache directory
+ai_cache="$TARGET_HOME/.cache"
+for provider in gemini claude; do
+  if [ -d "$ai_cache/$provider" ]; then
+    if [ "$DRY_RUN" = true ]; then echo "[DRY RUN] Would remove directory: $ai_cache/$provider"; else rm -rf "$ai_cache/$provider"; fi
+  fi
+done
+
+# 6. OpenClaw
+openclaw_dir="$TARGET_HOME/.openclaw"
+if [ -d "$openclaw_dir" ]; then
+  echo "Processing OpenClaw files..."
+
+  # Target logs specifically
+  if [ -d "$openclaw_dir/logs" ]; then
+    if [ "$DRY_RUN" = true ]; then
+      echo "[DRY RUN] Would remove directory: $openclaw_dir/logs"
+    else
+      rm -rf "$openclaw_dir/logs"
+    fi
+  fi
+
+  # Smart cleanup for plugin-runtime-deps (keep only the newest release build)
+  plugin_deps="$openclaw_dir/plugin-runtime-deps"
+  if [ -d "$plugin_deps" ]; then
+    echo "Evaluating OpenClaw plugin runtime dependencies..."
+
+    # Sort directories naturally by name (which matches the YYYY.M.DD date order here)
+    # and isolate all but the very last (newest) entry
+    mapfile -t old_deps < <(find "$plugin_deps" -maxdepth 1 -type d -name "openclaw-*" | sort -V | head -n -1)
+
+    if [ ${#old_deps[@]} -gt 0 ]; then
+      for old_dir in "${old_deps[@]}"; do
+        if [ "$DRY_RUN" = true ]; then
+          echo "[DRY RUN] Would remove obsolete OpenClaw build: $old_dir"
+        else
+          echo "Removing obsolete OpenClaw build: $old_dir"
+          rm -rf "$old_dir"
+        fi
+      done
+    else
+      echo "No obsolete OpenClaw builds found to clean."
+    fi
+  fi
+
+  # Safely target any generated core dumps or raw texture/media extract caches
+  find "$openclaw_dir" -maxdepth 1 \( -name "*.log" -o -name "*.dmp" -o -name "cache" \) 2>/dev/null | while read -r item; do
+    if [ "$DRY_RUN" = true ]; then
+      echo "[DRY RUN] Would remove OpenClaw cache/log item: $item"
+    else
+      rm -rf "$item"
+    fi
+  done
+fi
+
+echo "--------------------------------------------------------"
+echo "=== Processing complete ==="
+if [ "$DRY_RUN" = false ]; then
+  df -h / "$TARGET_HOME"
+fi
