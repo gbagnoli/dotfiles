@@ -29,13 +29,13 @@
     uncommit = reset --soft HEAD^
 
     # stash
-    sl = stash list
     sa = stash apply
     ss = stash save
 
     # LOGS
     # oneline
     ls = log --pretty=format:"%C(yellow)%h%Cred%d\\ %Creset%s%Cblue\\ [%cn]" --decorate
+    sl = log --graph --oneline --decorate --all --simplify-by-decoration --pretty=format:"%C(yellow)%h%Cred%d\\ %Creset%s%Cblue\\ [%cn]"
     # with modified files
     ll = log --pretty=format:"%C(yellow)%h%Cred%d\\ %Creset%s%Cblue\\ [%cn]" --decorate --numstat
     # no color
