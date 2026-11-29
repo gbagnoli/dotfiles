@@ -250,6 +250,8 @@ alias glow="glow -s light"
 if command -v vim &>/dev/null; then
   EDITOR="$(command -v vim)"
   export EDITOR
+  SUDO_EDITOR="$(command -v vim)"
+  export SUDO_EDITOR
 fi
 
 if command -v lsb_release &>/dev/null && command lsb_release -d 2>&1 | grep -q Ubuntu; then
