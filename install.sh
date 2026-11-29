@@ -73,3 +73,19 @@ done
 "${script_dir}"/download.sh
 "${script_dir}"/link.sh "$brew_profile"
 "${script_dir}"/packages.sh "$brew_profile" "$install_vim_plugins" "$install_skills"
+
+if command -v systemctl >/dev/null && [[ -d /run/systemd/system ]]; then
+  unit_dir="${XDG_CONFIG_HOME:-${HOME}/.config}/systemd/user"
+  mkdir -p "${unit_dir}/timers.target.wants"
+  for unit in dotfiles-update.service dotfiles-update.timer; do
+    install -m 0644 "${dotfiles}/systemd/${unit}" "${unit_dir}/${unit}"
+  done
+  ln -sfn ../dotfiles-update.timer "${unit_dir}/timers.target.wants/dotfiles-update.timer"
+  runtime_dir="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+  if [[ -S "${runtime_dir}/bus" ]]; then
+    XDG_RUNTIME_DIR="$runtime_dir" systemctl --user daemon-reload
+    XDG_RUNTIME_DIR="$runtime_dir" systemctl --user start dotfiles-update.timer
+  fi
+fi
+
+git -C "$dotfiles" config --local skillet.lastInstalledCommit "$(git -C "$dotfiles" rev-parse HEAD)"

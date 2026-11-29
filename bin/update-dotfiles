@@ -1,0 +1,58 @@
+#!/bin/bash
+set -euo pipefail
+
+reason=checkout_unavailable
+report() {
+  local status=$?
+  trap - EXIT
+  if (( status != 0 )); then
+    printf '{"event":"dotfiles_update","outcome":"failed","reason":"%s"}\n' "$reason"
+  fi
+  exit "$status"
+}
+trap report EXIT
+
+dotfiles="$(dirname "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")")"
+cd "$dotfiles"
+reason=lock_failed
+lock="$(git rev-parse --git-path skillet-dotfiles.lock)"
+exec 9>"$lock"
+if flock -n -E 75 9; then
+  :
+else
+  status=$?
+  if (( status == 75 )); then
+    printf '{"event":"dotfiles_update","outcome":"skipped","reason":"already_running"}\n'
+    exit 0
+  fi
+  exit "$status"
+fi
+
+reason=status_failed
+changes="$(git status --porcelain)"
+if [[ -n "$changes" ]]; then
+  printf '{"event":"dotfiles_update","outcome":"skipped","reason":"dirty_checkout"}\n'
+  exit 0
+fi
+
+reason=upstream_missing
+git rev-parse --verify '@{upstream}' >/dev/null
+reason=pull_failed
+git -c merge.autostash=false pull --ff-only --no-rebase
+reason=revision_mismatch
+head="$(git rev-parse HEAD)"
+[[ "$head" == "$(git rev-parse '@{upstream}')" ]]
+
+reason=marker_read_failed
+if installed="$(git config --local --get skillet.lastInstalledCommit)"; then
+  if [[ "$head" == "$installed" ]]; then
+    printf '{"event":"dotfiles_update","outcome":"skipped","reason":"up_to_date","revision":"%s"}\n' "$head"
+    exit 0
+  fi
+else
+  [[ $? == 1 ]]
+fi
+
+reason=install_failed
+./install.sh -V
+printf '{"event":"dotfiles_update","outcome":"success","reason":"installed","revision":"%s"}\n' "$head"

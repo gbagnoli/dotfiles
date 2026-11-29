@@ -1,0 +1,11 @@
+[Unit]
+Description=Update dotfiles from the tracked Git branch
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/update-dotfiles
+Environment=GIT_TERMINAL_PROMPT=0
+Environment=PATH=%h/.local/bin:/home/linuxbrew/.linuxbrew/bin:/usr/local/bin:/usr/bin:/bin
+StandardOutput=journal
+StandardError=journal
+TimeoutStartSec=30min
