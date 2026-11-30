@@ -243,8 +243,10 @@ if [[ $(uname -s) == Linux && $(uname -m) == x86_64 ]] && command -v zig >/dev/n
   if ! command -v cc >/dev/null && [[ -x "$HOME/.local/bin/zig-cc-gnu" ]]; then
     export CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER="${CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER:-$HOME/.local/bin/zig-cc-gnu}"
   fi
-  if ! command -v musl-gcc >/dev/null && ! command -v x86_64-linux-musl-gcc >/dev/null; then
-    export CC_x86_64_unknown_linux_musl="${CC_x86_64_unknown_linux_musl:-zig cc -target x86_64-linux-musl}"
+  if ! command -v musl-gcc >/dev/null && ! command -v x86_64-linux-musl-gcc >/dev/null &&
+    [[ -x "$HOME/.local/bin/zig-cc-musl" ]]; then
+    export CC_x86_64_unknown_linux_musl="${CC_x86_64_unknown_linux_musl:-$HOME/.local/bin/zig-cc-musl}"
+    export CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER="${CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER:-rust-lld}"
   fi
 fi
 
