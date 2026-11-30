@@ -245,6 +245,10 @@ if [[ $(uname -s) == Linux && $(uname -m) == x86_64 ]] && command -v zig >/dev/n
   fi
   if ! command -v musl-gcc >/dev/null && ! command -v x86_64-linux-musl-gcc >/dev/null &&
     [[ -x "$HOME/.local/bin/zig-cc-musl" ]]; then
+    # Replace the old direct Zig invocation inherited from earlier shell setup.
+    if [[ ${CC_x86_64_unknown_linux_musl-} == 'zig cc -target x86_64-linux-musl' ]]; then
+      unset CC_x86_64_unknown_linux_musl
+    fi
     export CC_x86_64_unknown_linux_musl="${CC_x86_64_unknown_linux_musl:-$HOME/.local/bin/zig-cc-musl}"
     export CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER="${CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER:-rust-lld}"
   fi
