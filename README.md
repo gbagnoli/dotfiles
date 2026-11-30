@@ -8,6 +8,21 @@ install brew first
 
 then run `./install.sh`
 
+## SSH agent
+
+The Brew profiles install Keychain 3. Interactive Bash logins and new Bash
+terminals use it to load standard OpenSSH identity files such as
+`~/.ssh/id_ed25519` into a shared SSH agent. Enter each protected key's
+passphrase when prompted. The agent keeps the unlocked key in memory until the
+agent stops or the key is removed. Check the loaded keys with `ssh-add -l`.
+
+To select which keys load on a machine, set `DOTFILES_SSH_KEYS` in
+`~/.bashrc.local`.
+
+```bash
+DOTFILES_SSH_KEYS=("$HOME/.ssh/id_ed25519_work" "$HOME/.ssh/id_ed25519_personal")
+```
+
 ## distrobox
 
 If you want distrobox, then run `distrobox assmemble create ./distrobox.ini`

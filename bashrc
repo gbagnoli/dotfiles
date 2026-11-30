@@ -243,6 +243,32 @@ if [ -f "$HOME/.bashrc.local" ]; then
 . "$HOME/.bashrc.local"
 fi
 
+_setup_ssh_agent() {
+  [[ -t 0 && -t 2 ]] || return 0
+  # An SSH login may already have a forwarded agent.
+  [[ -n ${SSH_CONNECTION:-} && -S ${SSH_AUTH_SOCK:-} ]] && return 0
+  command -v keychain >/dev/null || return 0
+
+  local agent_env key
+  local -a identities keys=()
+  if declare -p DOTFILES_SSH_KEYS &>/dev/null; then
+    identities=("${DOTFILES_SSH_KEYS[@]}")
+  else
+    identities=("$HOME"/.ssh/id_{ed25519,ecdsa,rsa,ed25519_sk,ecdsa_sk,mldsa44_ed25519})
+  fi
+  for key in "${identities[@]}"; do
+    if [[ -f "$key" ]]; then
+      keys+=("$key")
+    fi
+  done
+
+  if agent_env=$(keychain add --eval --quiet --immediate -- "${keys[@]}"); then
+    eval "$agent_env"
+  fi
+}
+_setup_ssh_agent
+unset -f _setup_ssh_agent
+
 alias tmux="tmux -2"
 alias tz="tzbuddy -s 6"
 alias glow="glow -s light"
