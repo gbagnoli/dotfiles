@@ -238,6 +238,16 @@ if [ -d "$HOME/.cargo/bin" ]; then
   source "$HOME/.cargo/env"
 fi
 
+# Use Zig for Rust builds on Linux hosts without native development packages.
+if [[ $(uname -s) == Linux && $(uname -m) == x86_64 ]] && command -v zig >/dev/null; then
+  if ! command -v cc >/dev/null && [[ -x "$HOME/.local/bin/zig-cc-gnu" ]]; then
+    export CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER="${CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER:-$HOME/.local/bin/zig-cc-gnu}"
+  fi
+  if ! command -v musl-gcc >/dev/null && ! command -v x86_64-linux-musl-gcc >/dev/null; then
+    export CC_x86_64_unknown_linux_musl="${CC_x86_64_unknown_linux_musl:-zig cc -target x86_64-linux-musl}"
+  fi
+fi
+
 if [ -f "$HOME/.bashrc.local" ]; then
   # shellcheck source=/dev/null
 . "$HOME/.bashrc.local"
