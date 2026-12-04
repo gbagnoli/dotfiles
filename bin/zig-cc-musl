@@ -7,4 +7,5 @@ for arg do
         *) set -- "$@" "$arg" ;;
     esac
 done
-exec zig cc -target x86_64-linux-musl "$@"
+# Rust's static musl linker does not supply Zig's C sanitizer runtime.
+exec zig cc -target x86_64-linux-musl -fno-sanitize=all "$@"
