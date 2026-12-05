@@ -126,6 +126,10 @@ if has("autocmd")
   " Make sure all markdown files have the correct filetype set and setup wrapping
   au BufRead,BufNewFile *.{md,markdown,mdown,mkd,mkdn,txt} setf markdown | call s:setupWrapping()
 
+  " butane files are yaml
+  au BufRead,BufNewFile *.bu :setlocal filetype=yaml
+  au FileType yaml setlocal ts=2 sts=2 sw=2 expandtab
+
   " make Python follow PEP8 ( http://www.python.org/dev/peps/pep-0008/ )
   au FileType python set softtabstop=4 tabstop=4 shiftwidth=4 textwidth=79
 
@@ -148,9 +152,6 @@ if has("autocmd")
   autocmd FileType c,cpp,java,php,javascript,puppet,python,rust,twig,xml,yml,perl,ruby autocmd BufWritePre <buffer> call StripTrailingWhitespace()
 
 endif
-
-"json
-"command! Json execute "%!python -m json.tool"
 
 " go stuff
 set rtp+=$GOPATH/src/github.com/golang/lint/misc/vim
