@@ -98,8 +98,9 @@ if [ -d "/var/log/audit" ]; then
   else
     if command -v service &>/dev/null && service auditd status &>/dev/null; then
       service auditd rotate
-    else
-      kill -HUP $(pidof auditd) 2>/dev/null || true
+    elif auditd_pids=$(pidof auditd); then
+      IFS=' ' read -r -a auditd_pid_list <<< "$auditd_pids"
+      kill -HUP "${auditd_pid_list[@]}" 2>/dev/null || true
     fi
     sleep 1
     find /var/log/audit -maxdepth 1 -name "audit.log.[0-9]*" -type f -delete
@@ -158,7 +159,7 @@ fi
 ai_cache="$TARGET_HOME/.cache"
 for provider in gemini claude; do
   if [ -d "$ai_cache/$provider" ]; then
-    if [ "$DRY_RUN" = true ]; then echo "[DRY RUN] Would remove directory: $ai_cache/$provider"; else rm -rf "$ai_cache/$provider"; fi
+    if [ "$DRY_RUN" = true ]; then echo "[DRY RUN] Would remove directory: $ai_cache/$provider"; else rm -rf "${ai_cache:?}/${provider:?}"; fi
   fi
 done
 

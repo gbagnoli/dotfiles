@@ -208,7 +208,7 @@ if command -v zoxide &>/dev/null; then
 fi
 
 if command -v fzf &>/dev/null; then
-  fzf --help | grep -q -- --bash && eval "$(fzf --bash)"
+  fzf --help | grep -- --bash >/dev/null && eval "$(fzf --bash)"
 fi
 
 # shellcheck disable=SC1091
@@ -296,7 +296,7 @@ if command -v vim &>/dev/null; then
   export SUDO_EDITOR
 fi
 
-if command -v lsb_release &>/dev/null && command lsb_release -d 2>&1 | grep -q Ubuntu; then
+if command -v lsb_release &>/dev/null && command lsb_release -d 2>&1 | grep Ubuntu >/dev/null; then
 apt_update() {
   yes | (
     sudo apt update && \
