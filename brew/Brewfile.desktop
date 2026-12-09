@@ -45,6 +45,7 @@ brew "uv"
 brew "vim"
 brew "yamllint"
 brew "yq"
+brew "zig"
 brew "zoxide"
 brew "gbagnoli/tzbuddy/tzbuddy"
 

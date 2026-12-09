@@ -252,6 +252,21 @@ if [[ $(uname -s) == Linux && $(uname -m) == x86_64 ]] && command -v zig >/dev/n
     export CC_x86_64_unknown_linux_musl="${CC_x86_64_unknown_linux_musl:-$HOME/.local/bin/zig-cc-musl}"
     export CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER="${CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER:-rust-lld}"
   fi
+  # Use Zig for ARM64 builds when the matching cross compiler is absent.
+  if ! command -v aarch64-linux-gnu-gcc >/dev/null &&
+    [[ -x "$HOME/.local/bin/zig-cc-aarch64-gnu" ]]; then
+    export CC_aarch64_unknown_linux_gnu="${CC_aarch64_unknown_linux_gnu:-$HOME/.local/bin/zig-cc-aarch64-gnu}"
+    export CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER="${CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER:-$HOME/.local/bin/zig-cc-aarch64-gnu}"
+  fi
+  if ! command -v aarch64-linux-musl-gcc >/dev/null &&
+    [[ -x "$HOME/.local/bin/zig-cc-aarch64-musl" ]]; then
+    export CC_aarch64_unknown_linux_musl="${CC_aarch64_unknown_linux_musl:-$HOME/.local/bin/zig-cc-aarch64-musl}"
+    if _dotfiles_rust_libdir="$(rustc --print target-libdir 2>/dev/null)" &&
+      [[ -x "$_dotfiles_rust_libdir/../bin/rust-lld" ]]; then
+      export CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER="${CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER:-$_dotfiles_rust_libdir/../bin/rust-lld}"
+    fi
+    unset _dotfiles_rust_libdir
+  fi
 fi
 
 if [ -f "$HOME/.bashrc.local" ]; then
